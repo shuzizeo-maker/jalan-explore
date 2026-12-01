@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#2a6a74" />
   <title>臺東金峰・嘉蘭部落探索地圖｜霧霧帶路</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2216%22 fill=%22%232a6a74%22/><text y=%2222%22 x=%228%22 font-size=%2216%22 fill=%22white%22>霧</text></svg>" />
   <meta name="description" content="跟著原創角色霧霧，在示意地圖上認識嘉蘭村的公共地點，並完成六年級課內解謎。" />
   <!-- 字體：標題用明體，內文用黑體，適合朗讀與投影 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -78,6 +79,13 @@
       .hero-grid { grid-template-columns: 1fr !important; }
       .pin-label { font-size: 11px; }
     }
+    /* 右下角主題曲按鈕：固定浮層，避開 iPad 底部安全區 */
+    #btn-theme {
+      position: fixed;
+      right: max(1rem, env(safe-area-inset-right));
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      z-index: 60;
+    }
     @media (prefers-reduced-motion: reduce) {
       .mist-drift, .river-flow, .pin-pulse, .steam { animation: none; }
       #lightbox, #win-layer { transition: none; }
@@ -105,7 +113,7 @@
     <section id="hero" class="mx-auto max-w-6xl px-4 pb-10 pt-8 md:px-6 md:pt-12">
       <div class="hero-grid grid items-center gap-8 md:grid-cols-2">
         <div>
-          <p class="mb-3 text-sm font-medium tracking-widest text-river">臺東縣金峰鄉嘉蘭村　第一稿原型</p>
+          <p class="mb-3 text-sm font-medium tracking-widest text-river">臺東縣金峰鄉嘉蘭村　第二稿原型</p>
           <h1 class="font-serif text-3xl font-bold leading-tight text-river-deep md:text-5xl">
             霧散之前，<br />我們再看一次。
           </h1>
@@ -115,9 +123,11 @@
           <p class="mt-3 max-w-xl text-sm leading-7 text-ink/70">
             霧霧不是祖靈，也不代替長輩說話。有些答案在課本裡，有些答案要問土地，有些答案只能問耆老與老師。
           </p>
-          <div class="mt-6 flex flex-wrap gap-3">
+          <div class="mt-6 flex flex-wrap items-center gap-3">
             <a href="#map" class="inline-flex items-center rounded-full bg-river px-5 py-3 text-sm font-medium text-white shadow-card hover:bg-river-deep">開始看地圖</a>
             <a href="#missions" class="inline-flex items-center rounded-full border border-river/30 bg-paper px-5 py-3 text-sm font-medium text-river-deep hover:bg-white">選一個任務</a>
+            <!-- 僅在主題曲實際播放且未靜音時顯示；顯隱用 style.display -->
+            <span id="now-playing" class="inline-flex items-center rounded-full border border-river/20 bg-paper px-3 py-1.5 text-xs text-river-deep" style="display:none">正在播放《主題曲》</span>
           </div>
         </div>
         <figure class="relative mx-auto w-full max-w-md">
@@ -308,8 +318,17 @@
   <footer class="mx-auto max-w-6xl px-4 py-10 text-xs leading-6 text-ink/60 md:px-6">
     <p>本原型是「點子到藍圖・AI 賦能創作」流程的第一稿，供課堂試用，不是官方導覽。地圖為示意。參觀部落請先徵得同意，不進入私人庭院與田地；天空步道、野溪溫泉與東 64 線路況，請以金峰鄉公所最新公告為準。</p>
     <p class="mt-2">主要參考：金峰鄉公所歷史沿革與收穫祭頁、國家文化記憶庫「嘉蘭」、水利署嘉蘭社區介紹、總統府 2016 年堤防重建新聞、IPC+ 2026 年野溪溫泉報導、慢食臺東與《報導者》飲食文化整理等。完整出處見資料夾中的 knowledge-base.md。</p>
-    <p class="mt-2">進度儲存在本機 localStorage 鍵名 jialan-map-progress-v1，不會傳到網路。</p>
+    <p class="mt-2">進度儲存在本機 localStorage 鍵名 jialan-map-progress-v1，不會傳到網路。主題曲由老師提供，第一次點擊或觸控後才會播放，可用右下角按鈕開關；靜音偏好會一併記住。</p>
   </footer>
+
+  <!-- 主題曲：相對路徑、循環播放；不設 autoplay，須等第一次點擊或觸控（含 iPad Safari 政策）。 -->
+  <audio id="theme-audio" src="theme-song.mp3" preload="auto" loop playsinline></audio>
+  <!-- 浮層播放／靜音鈕：兩種狀態文字用 style.display 切換，不靠加 class 來顯隱。 -->
+  <button type="button" id="btn-theme" class="inline-flex items-center gap-2 rounded-full border border-river/20 bg-paper px-4 py-3 text-sm font-medium text-river-deep shadow-lift hover:bg-white" aria-pressed="false" aria-label="主題曲，點一下播放或靜音">
+    <span id="theme-label-off" style="display:inline">♪ 主題曲</span>
+    <span id="theme-label-on" style="display:none">♪ 主題曲開</span>
+    <span id="theme-label-muted" style="display:none">主題曲關</span>
+  </button>
 
   <!-- ========== 任務燈箱：預設 display:none，只用 style.display 開關 ========== -->
   <div id="lightbox" class="fixed inset-0 z-50 items-center justify-center bg-ink/50 p-3 md:p-6" style="display:none" role="dialog" aria-modal="true" aria-labelledby="lb-title">
@@ -360,7 +379,7 @@
       </ul>
       <h4 class="mt-6 font-serif text-lg font-bold">還要請教長輩的問題</h4>
       <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm leading-7">
-        <li>嘉蘭對內對外的族語名稱，是 Kaaluwan、Kakaran，還是 Bulibolisan？意思是「轎子」，還是「多霧、多大樹」？</li>
+        <li>村子對內對外還有哪些稱呼？這些稱呼是什麼意思？要請教長輩後，再決定要不要寫進下一版。</li>
         <li>村裡的排灣族舊社與頭目家族，正確是怎麼數、怎麼稱呼的？</li>
         <li>在我們家，這道用葉子包起來的食物叫阿粨、奇拿富，還是另一個名字？怎麼包才對？</li>
         <li>尋根與收穫祭，有哪些話可以對同學說，哪些要留在家裡或祭場？</li>
@@ -370,17 +389,20 @@
 
   <script>
     /**
-     * 嘉蘭部落探索地圖　第一稿原型
+     * 嘉蘭部落探索地圖　第二稿原型
      * 技術約定：
-     * 1. 燈箱、提示、回饋、通關層的顯隱，一律設定 element.style.display，不用靠加 class 來顯示。
-     * 2. 進度寫入 localStorage，鍵名 jialan-map-progress-v1。
-     * 3. 音效用 Web Audio 即時合成，沒有外部音檔；失敗時靜音，不擋住作答。
+     * 1. 燈箱、提示、回饋、通關層、主題曲狀態與「正在播放」的顯隱，一律設定 element.style.display，不用靠加 class 來顯示。
+     * 2. 進度寫入 localStorage，鍵名 jialan-map-progress-v1；主題曲靜音偏好為 jialan-map-music-muted-v1。
+     * 3. 操作音效用 Web Audio 即時合成；主題曲為 theme-song.mp3，須等第一次使用者手勢才播放。
+     * 4. 音效或通關畫面出現時，會短暫把主題曲音量壓低（duck），結束後再回升。
      */
     (function () {
       "use strict";
 
       var STORAGE_KEY = "jialan-map-progress-v1";
       var SOUND_KEY = "jialan-map-sound-v1";
+      var MUSIC_MUTE_KEY = "jialan-map-music-muted-v1";
+      var THEME_VOL = 0.4; /* 主題曲常規音量，約四成 */
 
       // ----- 任務資料：與 blueprint.md 對齊 -----
       var MISSIONS = [
@@ -399,7 +421,7 @@
             { key: "C", text: "嘉蘭、土坂、拉勞蘭、霧台、達魯瑪克", correct: false, miss: "這些是臺東或屏東其他地方的部落，不是金峰鄉的五個村。" },
             { key: "D", text: "嘉蘭、知本、太麻里、金崙、香蘭", correct: false, miss: "後面幾個是鄰近鄉鎮的地名，不是金峰鄉的村。" }
           ],
-          explain: "金峰鄉現轄五村：嘉蘭、正興、新興、賓茂、歷坵。嘉蘭是鄉治所在。村名的族語由來，公開文獻有「轎子」和「多霧、多大樹」兩種說法，這一題先不考，我們留著請教長輩。"
+          explain: "金峰鄉現轄五村：嘉蘭、正興、新興、賓茂、歷坵。嘉蘭是鄉治所在。村子其他稱呼的由來與意思，公開文獻有不同說法，這一題先不考，留待老師請教耆老後再補充。"
         },
         {
           id: "m2",
@@ -442,7 +464,7 @@
           place: "社區廚房／食農空間",
           subject: "自然・文化",
           story: "霧霧掀起一層葉子，想把兩層葉子都丟掉：「我只想吃裡面的小米。可是有人說，有一片葉子要一起吃？」",
-          hint: "許多臺東的作法是：外層用月桃葉包起來，內層鋪假酸漿葉。假酸漿葉常常連著小米一起吃。阿粨（abai）多被介紹為魯凱語，奇拿富（cinavu）為排灣語；在臺東常常指同一類食物，別的地方也可能分得較細。",
+          hint: "許多臺東的作法是：外層用月桃葉包起來，內層鋪假酸漿葉。假酸漿葉常常連著小米一起吃。阿粨、奇拿富在不同地方可能有不同分法；在臺東常常指同一類食物。村裡怎麼叫、怎麼包，要請教長輩。",
           question: "在許多臺東的阿粨或奇拿富作法裡，打開最外層之後，那層常常連著小米一起吃下去的葉子是什麼？",
           options: [
             { key: "A", text: "外層的月桃葉", correct: false, miss: "月桃葉多半是最外層的包裝，通常不會整片吃下去。" },
@@ -490,7 +512,7 @@
 
       var KNOWLEDGE = [
         { title: "金峰鄉與嘉蘭村", body: "嘉蘭村在太麻里溪下游北岸，是金峰鄉的鄉治所在，也是鄉裡最大的村子。金峰鄉目前管轄嘉蘭、正興、新興、賓茂、歷坵五村。從太麻里市區轉進鄉道，會先經過正興，再來到嘉蘭。" },
-        { title: "兩則村名文獻，先並列", body: "國家文化記憶庫寫：嘉蘭原名卡阿路灣（Kaaluwan），可能來自 Kakaran，有「轎子」的意思。也有介紹寫，族人稱為 Bulibolisan（或寫成 Buliblosan），意思是多霧、多大樹的村落。兩種說法都出現在公開資料裡，正確的自稱與唸法，要請教耆老，我們不擅自合成一個故事。" },
+        { title: "村子的其他稱呼，先留給長輩", body: "公開文獻裡，對這個村子還有其他稱呼與意思的說法，彼此不完全相同。正確的自稱、唸法與意思，由老師請教耆老後再決定要不要寫進課堂。這一版先不列出那些名稱，避免學生把還未確認的寫法記成標準答案。" },
         { title: "排灣族與魯凱族一起生活", body: "嘉蘭是排灣族與魯凱族共居的地方，也有其他族群的鄰居。兩個族群的語言、制度和祭儀不一樣，不能混成同一套「原住民風」。頭目服、人頭紋、百步蛇圖紋等常常有權利或神聖的意思，遊戲裡不會拿來當裝飾。" },
         { title: "太麻里溪與防災", body: "村子靠著一條個性很快的山溪。下游是晴天，上游仍可能在下雨，水位會在短時間內上漲。水色變濁、水聲變大，就該離開溪床。2009 年的八八風災曾嚴重改變河道、橋梁與部分家園；後來有堤防與還地於河的復建。我們記得這件事，是為了更小心，不是為了把傷拿來闖關。" },
         { title: "小米、收穫與葉子裡的食物", body: "小米、紅藜、洛神和許多野菜，是這片土地上常見的作物。公開資料把排灣族收穫祭寫在七到八月，各部落日期不同。阿粨、奇拿富是用葉子把小米或其他澱粉和餡料包起來的食物，常見外層月桃葉、內層假酸漿葉；名稱在不同地方有不同分法，要以嘉蘭長輩為準。" },
@@ -503,6 +525,10 @@
       var audioCtx = null;
       var activeId = null;
       var justFinished = false;
+      var musicMuted = loadMusicMute();
+      var musicUnlocked = false; /* 是否已有使用者手勢，才允許 play() */
+      var themeFadeId = 0;
+      var themeDuckTimer = null;
 
       // ----- 讀寫進度 -----
       function loadProgress() {
@@ -523,7 +549,109 @@
       function saveSound() {
         try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
       }
+      function loadMusicMute() {
+        try { return localStorage.getItem(MUSIC_MUTE_KEY) === "on"; } catch (e) { return false; }
+      }
+      function saveMusicMute() {
+        try { localStorage.setItem(MUSIC_MUTE_KEY, musicMuted ? "on" : "off"); } catch (e) {}
+      }
       function isDone(id) { return completed.indexOf(id) !== -1; }
+
+      // ----- 主題曲：第一次手勢後才播放、淡入、短暫壓低 -----
+      function themeEl() { return document.getElementById("theme-audio"); }
+      function setThemeVolume(v) {
+        var a = themeEl();
+        if (!a) return;
+        a.volume = Math.max(0, Math.min(1, v));
+      }
+      function fadeThemeTo(target, ms, done) {
+        var a = themeEl();
+        if (!a) return;
+        var start = a.volume;
+        var t0 = performance.now();
+        var dur = Math.max(80, ms || 400);
+        var id = ++themeFadeId;
+        function step(now) {
+          if (id !== themeFadeId) return; /* 被新的淡入淡出取代 */
+          var p = Math.min(1, (now - t0) / dur);
+          var curved = p * p * (3 - 2 * p);
+          setThemeVolume(start + (target - start) * curved);
+          if (p < 1) requestAnimationFrame(step);
+          else if (done) done();
+        }
+        requestAnimationFrame(step);
+      }
+      function updateMusicUI() {
+        var a = themeEl();
+        var playing = !!(a && !a.paused && !musicMuted);
+        /* 三種標籤只用 style.display 切換 */
+        document.getElementById("theme-label-off").style.display = (!musicMuted && !playing) ? "inline" : "none";
+        document.getElementById("theme-label-on").style.display = (!musicMuted && playing) ? "inline" : "none";
+        document.getElementById("theme-label-muted").style.display = musicMuted ? "inline" : "none";
+        var btn = document.getElementById("btn-theme");
+        btn.setAttribute("aria-pressed", playing ? "true" : "false");
+        btn.setAttribute("aria-label", musicMuted ? "主題曲已關，點一下播放" : (playing ? "主題曲播放中，點一下關閉" : "點一下播放主題曲"));
+        var chip = document.getElementById("now-playing");
+        chip.style.display = playing ? "inline-flex" : "none";
+      }
+      function startThemeMusic() {
+        var a = themeEl();
+        if (!a || musicMuted) {
+          updateMusicUI();
+          return;
+        }
+        musicUnlocked = true;
+        a.muted = false;
+        setThemeVolume(0); /* 一定從 0 淡入到 0.4，避免瀏覽器預設音量 1 先爆出 */
+        var p = a.play();
+        if (p && p.catch) {
+          p.catch(function () {
+            /* 若瀏覽器仍攔截，等待下一次明確點擊浮層按鈕 */
+            updateMusicUI();
+          });
+        }
+        fadeThemeTo(THEME_VOL, 1600);
+        updateMusicUI();
+      }
+      function unlockThemeFromGesture(ev) {
+        if (musicUnlocked) return;
+        /* 浮層按鈕自己處理，避免「第一次點靜音」卻又被這裡自動播放 */
+        if (ev && ev.target && ev.target.closest && ev.target.closest("#btn-theme")) return;
+        musicUnlocked = true;
+        if (!musicMuted) startThemeMusic();
+        else updateMusicUI();
+      }
+      function toggleThemeMusic() {
+        musicUnlocked = true;
+        var a = themeEl();
+        if (!a) return;
+        if (musicMuted || a.paused) {
+          musicMuted = false;
+          saveMusicMute();
+          setThemeVolume(0);
+          startThemeMusic();
+        } else {
+          musicMuted = true;
+          saveMusicMute();
+          fadeThemeTo(0, 280, function () {
+            if (musicMuted) {
+              a.pause();
+              updateMusicUI();
+            }
+          });
+          updateMusicUI();
+        }
+      }
+      function duckTheme(ms) {
+        var a = themeEl();
+        if (!a || musicMuted || a.paused) return;
+        fadeThemeTo(0.12, 120);
+        if (themeDuckTimer) clearTimeout(themeDuckTimer);
+        themeDuckTimer = setTimeout(function () {
+          themeDuckTimer = null;
+          if (!musicMuted && !a.paused) fadeThemeTo(THEME_VOL, 450);
+        }, ms || 700);
+      }
 
       // ----- Web Audio：輕叩、正確、錯誤、通關 -----
       function ensureAudio() {
@@ -554,6 +682,7 @@
         if (!soundOn) return;
         try {
           if (!ensureAudio()) return;
+          duckTheme(kind === "win" ? 1800 : 700);
           if (kind === "click") {
             tone(620, 0, 0.07, "triangle", 0.05);
           } else if (kind === "ok") {
@@ -765,6 +894,7 @@
 
       function openWin() {
         playSound("click");
+        duckTheme(2800);
         showFlex(document.getElementById("win-layer"));
         document.getElementById("btn-close-win").focus();
       }
@@ -826,9 +956,24 @@
         });
       });
 
+      document.getElementById("btn-theme").addEventListener("click", function () {
+        toggleThemeMusic();
+      });
+      /* 第一次點擊、觸控或按鍵後才嘗試播放，以符合自動播放政策（含 iPad Safari） */
+      ["pointerdown", "keydown", "touchstart"].forEach(function (evt) {
+        document.addEventListener(evt, unlockThemeFromGesture, { capture: true, passive: true });
+      });
+
       // 初始
       document.getElementById("btn-sound").textContent = soundOn ? "音效開" : "音效關";
       document.getElementById("btn-sound").setAttribute("aria-pressed", soundOn ? "true" : "false");
+      updateMusicUI();
+      var theme = themeEl();
+      if (theme) {
+        theme.addEventListener("play", updateMusicUI);
+        theme.addEventListener("pause", updateMusicUI);
+        theme.addEventListener("error", function () { /* 主題曲載入失敗時不阻擋作答 */ });
+      }
       renderAccordion();
       renderCards();
       renderProgress();
