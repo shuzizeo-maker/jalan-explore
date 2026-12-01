@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a6a74" />
+  <title>臺東金峰・嘉蘭部落探索地圖｜霧霧帶路</title>
+  <meta name="description" content="跟著原創角色霧霧，在示意地圖上認識嘉蘭村的公共地點，並完成六年級課內解謎。" />
+  <!-- 字體：標題用明體，內文用黑體，適合朗讀與投影 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            fog: "#f4efe6",
+            paper: "#fffaf3",
+            ink: "#2c2a26",
+            river: "#2a6a74",
+            "river-deep": "#1c4b53",
+            roselle: "#b53a3a",
+            millet: "#c9972a",
+            forest: "#3e5c3f",
+            moss: "#6b7f5a"
+          },
+          fontFamily: {
+            serif: ['"Noto Serif TC"', "serif"],
+            sans: ['"Noto Sans TC"', "sans-serif"]
+          },
+          boxShadow: {
+            card: "0 10px 30px rgba(44, 42, 38, 0.08)",
+            lift: "0 16px 40px rgba(42, 106, 116, 0.16)"
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 額外動畫與裝置微調：版面仍以 Tailwind 為主 */
+    :root { color-scheme: light; }
+    html { scroll-behavior: smooth; }
+    section, #map, #missions, #knowledge, #hero { scroll-margin-top: 5.5rem; }
+    body { background: #f4efe6; color: #2c2a26; }
+    .mist-drift {
+      animation: mistDrift 18s ease-in-out infinite;
+    }
+    @keyframes mistDrift {
+      0%, 100% { transform: translateX(0); opacity: 0.55; }
+      50% { transform: translateX(18px); opacity: 0.8; }
+    }
+    .river-flow { stroke-dasharray: 8 10; animation: riverFlow 7s linear infinite; }
+    @keyframes riverFlow { to { stroke-dashoffset: -72; } }
+    .pin-pulse { transform-origin: center; animation: pinPulse 2.4s ease-in-out infinite; }
+    @keyframes pinPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .steam { animation: steamUp 3.6s ease-in-out infinite; }
+    @keyframes steamUp {
+      0%, 100% { opacity: 0.25; transform: translateY(0); }
+      50% { opacity: 0.7; transform: translateY(-8px); }
+    }
+    /* 地圖熱區：滑鼠與觸控都要好點 */
+    .map-hotspot { cursor: pointer; }
+    .map-hotspot:focus { outline: 3px solid #c9972a; outline-offset: 3px; border-radius: 999px; }
+    .map-hotspot:hover .pin-disc { filter: brightness(1.08); }
+    /* 燈箱與結尾層：以 style.display 開關，這裡只處理淡入 */
+    #lightbox, #win-layer {
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+    #lightbox.is-visible, #win-layer.is-visible { opacity: 1; }
+    /* 直向平板：單欄、加大點按區 */
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr !important; }
+      .pin-label { font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mist-drift, .river-flow, .pin-pulse, .steam { animation: none; }
+      #lightbox, #win-layer { transition: none; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased bg-fog text-ink">
+  <!-- ========== 頂欄：進度、音效、重置 ========== -->
+  <header class="sticky top-0 z-40 border-b border-black/5 bg-fog/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-6">
+      <a href="#hero" class="font-serif text-base font-bold tracking-wide text-river-deep md:text-lg">嘉蘭部落探索地圖</a>
+      <div class="flex items-center gap-2 md:gap-3">
+        <p class="text-xs md:text-sm" aria-live="polite">
+          進度 <span id="progress-label" class="font-bold text-river">0／6</span>
+        </p>
+        <div id="progress-dots" class="hidden sm:flex gap-1" aria-hidden="true"></div>
+        <button type="button" id="btn-sound" class="rounded-full border border-river/20 bg-paper px-3 py-1.5 text-xs md:text-sm hover:bg-white" aria-pressed="true">音效開</button>
+        <button type="button" id="btn-reset" class="rounded-full border border-roselle/20 bg-paper px-3 py-1.5 text-xs text-roselle md:text-sm hover:bg-white">重置</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ========== 主視覺 ========== -->
+    <section id="hero" class="mx-auto max-w-6xl px-4 pb-10 pt-8 md:px-6 md:pt-12">
+      <div class="hero-grid grid items-center gap-8 md:grid-cols-2">
+        <div>
+          <p class="mb-3 text-sm font-medium tracking-widest text-river">臺東縣金峰鄉嘉蘭村　第一稿原型</p>
+          <h1 class="font-serif text-3xl font-bold leading-tight text-river-deep md:text-5xl">
+            霧散之前，<br />我們再看一次。
+          </h1>
+          <p class="mt-5 max-w-xl text-base leading-8 text-ink/80 md:text-lg">
+            秋末的早晨，太麻里溪上的霧特別濃。原創角色「霧霧」在嘉蘭國小操場邊迷路了——河道、橋梁和田，跟記憶裡不太一樣。請你當眼睛，走一趟公共的路，用觀察和六年級的課內解謎，把六枚探索印記重新點亮。
+          </p>
+          <p class="mt-3 max-w-xl text-sm leading-7 text-ink/70">
+            霧霧不是祖靈，也不代替長輩說話。有些答案在課本裡，有些答案要問土地，有些答案只能問耆老與老師。
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="#map" class="inline-flex items-center rounded-full bg-river px-5 py-3 text-sm font-medium text-white shadow-card hover:bg-river-deep">開始看地圖</a>
+            <a href="#missions" class="inline-flex items-center rounded-full border border-river/30 bg-paper px-5 py-3 text-sm font-medium text-river-deep hover:bg-white">選一個任務</a>
+          </div>
+        </div>
+        <figure class="relative mx-auto w-full max-w-md">
+          <div class="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-millet/30 via-transparent to-river/20 blur-sm"></div>
+          <img
+            src="wuwu-character.jpg"
+            alt="原創角色霧霧：霧藍色的小小精靈，穿著探險背心，草帽上別了一穗小米和一枚洛神花萼，站在溪谷的石徑上。"
+            class="relative z-10 w-full rounded-[1.6rem] border border-white/70 shadow-lift"
+            width="864"
+            height="1152"
+          />
+          <figcaption class="mt-3 text-center text-xs leading-6 text-ink/60">
+            霧霧　溪谷的小霧伴　·　概念圖（不使用祭儀服飾或神聖圖紋）
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ========== 示意地圖 ========== -->
+    <section id="map" class="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="font-serif text-2xl font-bold text-river-deep md:text-3xl">嘉蘭示意地圖</h2>
+          <p class="mt-2 max-w-2xl text-sm leading-7 text-ink/70">
+            這是一張為課堂畫的示意圖，不是精密測繪，也不是即時路況。南邊是太麻里溪，村子在溪的北岸；往山的方向，有溫泉公園與林道。點選圖上的印記或下方卡片，就可以開始任務。天空步道與野溪溫泉的開放狀態，請以金峰鄉公所公告為準。
+          </p>
+        </div>
+        <p class="text-xs text-ink/50">北　↑　示意方位</p>
+      </div>
+
+      <div class="overflow-hidden rounded-[1.4rem] border border-black/5 bg-paper shadow-card">
+        <!-- 可點擊 SVG 地圖：熱區綁在 <g> 上，鍵盤也可聚焦 -->
+        <svg viewBox="0 0 800 520" role="img" aria-labelledby="map-title map-desc" class="w-full h-auto">
+          <title id="map-title">嘉蘭村探索示意地圖</title>
+          <desc id="map-desc">上方為山地與農田，中央是村落與學校，下方是太麻里溪。圖上有六個可點選任務點。</desc>
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#d9e6ef" />
+              <stop offset="55%" stop-color="#eef3ea" />
+              <stop offset="100%" stop-color="#e7efe0" />
+            </linearGradient>
+            <linearGradient id="riverGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#4e8b8f" />
+              <stop offset="50%" stop-color="#6eaeae" />
+              <stop offset="100%" stop-color="#3f7a86" />
+            </linearGradient>
+            <pattern id="milletPat" width="10" height="10" patternUnits="userSpaceOnUse">
+              <circle cx="5" cy="5" r="1.2" fill="#d7b056" />
+            </pattern>
+            <pattern id="rosellePat" width="12" height="12" patternUnits="userSpaceOnUse">
+              <circle cx="6" cy="6" r="1.6" fill="#c45b54" />
+            </pattern>
+          </defs>
+
+          <rect width="800" height="520" fill="url(#sky)" />
+          <!-- 遠山 -->
+          <path d="M0 170 C80 120 140 130 220 150 C300 100 390 90 470 130 C560 80 650 110 800 95 L800 230 L0 230 Z" fill="#8aa089" />
+          <path d="M0 200 C120 150 210 170 300 190 C410 140 520 155 640 180 C710 160 760 170 800 160 L800 260 L0 260 Z" fill="#6f8a6c" />
+          <path d="M0 240 C90 210 180 220 260 235 C350 205 430 215 520 240 C620 210 710 230 800 220 L800 300 L0 300 Z" fill="#547356" />
+
+          <!-- 田：小米（西／左）與洛神（東／右） -->
+          <path d="M40 250 L230 245 L250 330 L30 335 Z" fill="#c6b15a" opacity="0.9" />
+          <path d="M40 250 L230 245 L250 330 L30 335 Z" fill="url(#milletPat)" />
+          <path d="M560 250 L760 240 L780 335 L545 330 Z" fill="#d8a0a0" />
+          <path d="M560 250 L760 240 L780 335 L545 330 Z" fill="url(#rosellePat)" />
+
+          <!-- 河階與道路 -->
+          <path d="M0 330 L800 330 L800 390 L0 400 Z" fill="#d8d0c0" />
+          <path d="M0 348 Q200 338 400 352 T800 346" fill="none" stroke="#c4b49a" stroke-width="10" />
+
+          <!-- 聚落房屋 -->
+          <g transform="translate(300,285)">
+            <rect x="20" y="20" width="36" height="28" fill="#efe6d6" stroke="#7a6a55" />
+            <polygon points="18,20 38,4 58,20" fill="#8a5a44" />
+            <rect x="70" y="24" width="40" height="26" fill="#f3eadc" stroke="#7a6a55" />
+            <polygon points="68,24 90,8 112,24" fill="#6b4b3a" />
+            <rect x="120" y="18" width="44" height="32" fill="#eee3d2" stroke="#7a6a55" />
+            <polygon points="118,18 142,2 166,18" fill="#7c4e3b" />
+          </g>
+          <!-- 學校 -->
+          <g transform="translate(430,270)">
+            <rect x="0" y="16" width="70" height="40" fill="#f7f1e6" stroke="#2a6a74" stroke-width="1.5" />
+            <polygon points="-4,16 35,-6 74,16" fill="#2a6a74" />
+            <rect x="30" y="28" width="12" height="28" fill="#b53a3a" />
+            <line x1="66" y1="8" x2="66" y2="-10" stroke="#2c2a26" stroke-width="2" />
+            <rect x="66" y="-10" width="14" height="10" fill="#2a6a74" />
+          </g>
+
+          <!-- 溫泉公園區塊 -->
+          <g transform="translate(70,300)">
+            <rect x="0" y="0" width="86" height="48" rx="10" fill="#dceee8" stroke="#2a6a74" />
+            <ellipse cx="28" cy="28" rx="16" ry="8" fill="#7fb8b8" />
+            <ellipse cx="58" cy="26" rx="12" ry="6" fill="#8fc4c0" />
+            <g class="steam" fill="#ffffff">
+              <path d="M24 14 q4 -10 8 0" fill="none" stroke="#fff" stroke-width="2" />
+              <path d="M54 12 q4 -12 8 0" fill="none" stroke="#fff" stroke-width="2" />
+            </g>
+          </g>
+
+          <!-- 太麻里溪（南） -->
+          <path d="M-10 400 C120 370 240 430 400 400 C560 370 680 430 820 395 L820 530 L-10 530 Z" fill="url(#riverGrad)" />
+          <path class="river-flow" d="M-10 430 C130 400 250 460 410 430 C570 400 690 460 820 425" fill="none" stroke="#e8f6f6" stroke-width="2.4" opacity="0.7" />
+          <circle cx="160" cy="455" r="8" fill="#c9c3b5" />
+          <circle cx="300" cy="470" r="11" fill="#b7b1a3" />
+          <circle cx="520" cy="460" r="9" fill="#c2bcae" />
+          <circle cx="680" cy="478" r="12" fill="#bbb5a7" />
+
+          <!-- 晨霧，完成任務後會逐漸變淡（由 JS 改 opacity） -->
+          <g id="map-mist" class="mist-drift" opacity="0.4" style="pointer-events:none">
+            <ellipse cx="180" cy="210" rx="140" ry="18" fill="#fff" />
+            <ellipse cx="430" cy="190" rx="160" ry="16" fill="#fff" />
+            <ellipse cx="700" cy="200" rx="120" ry="14" fill="#fff" />
+          </g>
+
+          <!-- 僅標示、不可走的天空步道提示：放在右側山壁，避免和洛神田印記重疊 -->
+          <path d="M730 250 Q770 280 780 340" fill="none" stroke="#2c2a26" stroke-width="2" stroke-dasharray="5 5" opacity="0.45" />
+          <text x="788" y="358" text-anchor="end" font-size="10" fill="#2c2a26" opacity="0.6">天空步道（現況請先確認）</text>
+
+          <text x="24" y="24" font-size="12" fill="#1c4b53" font-family="Noto Sans TC, sans-serif">西：山地、東 64 方向</text>
+          <text x="620" y="500" font-size="13" fill="#1c4b53" font-family="Noto Sans TC, sans-serif">太麻里溪（南）</text>
+          <text x="70" y="238" font-size="12" fill="#5c4a12">小米田</text>
+          <text x="680" y="238" font-size="12" fill="#7a2e2e">洛神田</text>
+
+          <!-- 六個任務熱區：圓心用 JS 上色表示完成；動畫在圓上，熱區本體保持穩定 -->
+          <g id="pin-m1" class="map-hotspot" tabindex="0" role="button" aria-label="任務一，嘉蘭國小" data-mission="m1">
+            <circle class="pin-hit" cx="500" cy="262" r="28" fill="transparent" />
+            <circle class="pin-disc pin-pulse" cx="500" cy="262" r="18" fill="#2a6a74" stroke="#fff" stroke-width="3" />
+            <text x="500" y="267" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">1</text>
+            <text class="pin-label" x="500" y="242" text-anchor="middle" font-size="12" fill="#1c4b53" stroke="#fffaf3" stroke-width="4" paint-order="stroke">國小</text>
+          </g>
+          <g id="pin-m2" class="map-hotspot" tabindex="0" role="button" aria-label="任務二，太麻里溪" data-mission="m2">
+            <circle class="pin-hit" cx="400" cy="430" r="28" fill="transparent" />
+            <circle class="pin-disc pin-pulse" cx="400" cy="430" r="18" fill="#2a6a74" stroke="#fff" stroke-width="3" />
+            <text x="400" y="435" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">2</text>
+            <text class="pin-label" x="400" y="410" text-anchor="middle" font-size="12" fill="#1c4b53" stroke="#e8f6f6" stroke-width="4" paint-order="stroke">太麻里溪</text>
+          </g>
+          <g id="pin-m3" class="map-hotspot" tabindex="0" role="button" aria-label="任務三，小米田" data-mission="m3">
+            <circle class="pin-hit" cx="150" cy="275" r="28" fill="transparent" />
+            <circle class="pin-disc pin-pulse" cx="150" cy="275" r="18" fill="#2a6a74" stroke="#fff" stroke-width="3" />
+            <text x="150" y="280" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">3</text>
+
+          </g>
+          <g id="pin-m4" class="map-hotspot" tabindex="0" role="button" aria-label="任務四，月桃葉廚房" data-mission="m4">
+            <circle class="pin-hit" cx="330" cy="268" r="28" fill="transparent" />
+            <circle class="pin-disc pin-pulse" cx="330" cy="268" r="18" fill="#2a6a74" stroke="#fff" stroke-width="3" />
+            <text x="330" y="273" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">4</text>
+            <text class="pin-label" x="330" y="248" text-anchor="middle" font-size="12" fill="#1c4b53" stroke="#fffaf3" stroke-width="4" paint-order="stroke">廚房</text>
+          </g>
+          <g id="pin-m5" class="map-hotspot" tabindex="0" role="button" aria-label="任務五，嘉蘭溫泉公園" data-mission="m5">
+            <circle class="pin-hit" cx="210" cy="355" r="28" fill="transparent" />
+            <circle class="pin-disc pin-pulse" cx="210" cy="355" r="18" fill="#2a6a74" stroke="#fff" stroke-width="3" />
+            <text x="210" y="360" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">5</text>
+            <text class="pin-label" x="210" y="335" text-anchor="middle" font-size="12" fill="#1c4b53" stroke="#fffaf3" stroke-width="4" paint-order="stroke">溫泉公園</text>
+          </g>
+          <g id="pin-m6" class="map-hotspot" tabindex="0" role="button" aria-label="任務六，洛神花田" data-mission="m6">
+            <circle class="pin-hit" cx="630" cy="285" r="28" fill="transparent" />
+            <circle class="pin-disc pin-pulse" cx="630" cy="285" r="18" fill="#2a6a74" stroke="#fff" stroke-width="3" />
+            <text x="630" y="290" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">6</text>
+
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ========== 任務卡片 ========== -->
+    <section id="missions" class="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <h2 class="font-serif text-2xl font-bold text-river-deep md:text-3xl">六個探索任務</h2>
+      <p class="mt-2 max-w-2xl text-sm leading-7 text-ink/70">不必照順序。答錯可以再試，沒有生命值，也不計分。完成後印記會留在這臺裝置的瀏覽器裡。</p>
+      <div id="mission-grid" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+
+    <!-- ========== 知識手風琴 ========== -->
+    <section id="knowledge" class="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <h2 class="font-serif text-2xl font-bold text-river-deep md:text-3xl">先讀一讀，再出發</h2>
+      <p class="mt-2 max-w-2xl text-sm leading-7 text-ink/70">這些短文整理自公開資料，細節仍要請教在地長輩。點標題展開或收合。</p>
+      <div id="accordion" class="mt-5 divide-y divide-black/10 overflow-hidden rounded-[1.2rem] border border-black/5 bg-paper shadow-card"></div>
+    </section>
+
+    <!-- ========== 結尾入口（未完成時隱藏整塊） ========== -->
+    <section id="win-entry" class="mx-auto max-w-6xl px-4 pb-4 md:px-6" style="display:none">
+      <button type="button" id="btn-open-win" class="w-full rounded-[1.2rem] bg-river px-5 py-4 text-left text-white shadow-lift hover:bg-river-deep">
+        <span class="font-serif text-xl">六枚印記都點亮了</span>
+        <span class="mt-1 block text-sm text-white/80">點這裡看霧霧的短箋，以及還要請教長輩的問題。</span>
+      </button>
+    </section>
+  </main>
+
+  <footer class="mx-auto max-w-6xl px-4 py-10 text-xs leading-6 text-ink/60 md:px-6">
+    <p>本原型是「點子到藍圖・AI 賦能創作」流程的第一稿，供課堂試用，不是官方導覽。地圖為示意。參觀部落請先徵得同意，不進入私人庭院與田地；天空步道、野溪溫泉與東 64 線路況，請以金峰鄉公所最新公告為準。</p>
+    <p class="mt-2">主要參考：金峰鄉公所歷史沿革與收穫祭頁、國家文化記憶庫「嘉蘭」、水利署嘉蘭社區介紹、總統府 2016 年堤防重建新聞、IPC+ 2026 年野溪溫泉報導、慢食臺東與《報導者》飲食文化整理等。完整出處見資料夾中的 knowledge-base.md。</p>
+    <p class="mt-2">進度儲存在本機 localStorage 鍵名 jialan-map-progress-v1，不會傳到網路。</p>
+  </footer>
+
+  <!-- ========== 任務燈箱：預設 display:none，只用 style.display 開關 ========== -->
+  <div id="lightbox" class="fixed inset-0 z-50 items-center justify-center bg-ink/50 p-3 md:p-6" style="display:none" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+    <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-paper p-5 shadow-lift md:p-7">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p id="lb-kicker" class="text-xs tracking-wider text-river"></p>
+          <h3 id="lb-title" class="font-serif text-2xl font-bold text-river-deep"></h3>
+        </div>
+        <button type="button" id="btn-close-lb" class="rounded-full border border-black/10 px-3 py-1 text-sm hover:bg-fog">關閉</button>
+      </div>
+      <p id="lb-story" class="mt-4 text-sm leading-7 text-ink/80"></p>
+
+      <div class="mt-4 rounded-xl border border-black/5 bg-fog/70">
+        <button type="button" id="btn-hint" class="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium">
+          <span>先看一小段提示</span>
+          <span id="hint-arrow">＋</span>
+        </button>
+        <div id="lb-hint" class="px-4 pb-4 text-sm leading-7 text-ink/75" style="display:none"></div>
+      </div>
+
+      <fieldset class="mt-5">
+        <legend id="lb-question" class="text-sm font-bold leading-7"></legend>
+        <div id="lb-options" class="mt-3 grid gap-2"></div>
+      </fieldset>
+      <div id="lb-feedback" class="mt-4 rounded-xl px-4 py-3 text-sm leading-7" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- ========== 通關畫面 ========== -->
+  <div id="win-layer" class="fixed inset-0 z-50 items-center justify-center bg-ink/50 p-3 md:p-6" style="display:none" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-paper p-6 shadow-lift md:p-8">
+      <button type="button" id="btn-close-win" class="float-right rounded-full border border-black/10 px-3 py-1 text-sm hover:bg-fog">關閉</button>
+      <p class="text-xs tracking-wider text-river">探索完成</p>
+      <h3 id="win-title" class="font-serif text-3xl font-bold text-river-deep">路可以重新記，家要好好在。</h3>
+      <div class="mt-5 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+        <img src="wuwu-character.jpg" alt="霧霧的肖像" class="h-36 w-28 rounded-xl object-cover shadow-card" />
+        <p class="text-sm leading-8 text-ink/80">霧霧的短箋：謝謝你當我的眼睛。六枚探索印記點亮以後，這張示意地圖比較完整了。可是還有一些問題，霧霧不敢亂講。我們把問題帶去問老師，或請教長老，好不好？</p>
+      </div>
+      <h4 class="mt-6 font-serif text-lg font-bold">你剛剛走過的概念</h4>
+      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-7">
+        <li>金峰鄉現轄五村，嘉蘭是鄉治所在。</li>
+        <li>下游晴天，上游仍可能降雨，溪水會突然上漲。</li>
+        <li>已知 3/4 是 18，求全部要用除法，答案是 24 公畝。</li>
+        <li>阿粨／奇拿富常見內層假酸漿葉會一起吃；名稱要以長輩為準。</li>
+        <li>43.7 比 37 多 6.7；溫泉是水溶液，要注意溫度與安全。</li>
+        <li>洛神茶與蜜餞常用的是肥厚花萼，不是薄片花瓣。</li>
+      </ul>
+      <h4 class="mt-6 font-serif text-lg font-bold">還要請教長輩的問題</h4>
+      <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm leading-7">
+        <li>嘉蘭對內對外的族語名稱，是 Kaaluwan、Kakaran，還是 Bulibolisan？意思是「轎子」，還是「多霧、多大樹」？</li>
+        <li>村裡的排灣族舊社與頭目家族，正確是怎麼數、怎麼稱呼的？</li>
+        <li>在我們家，這道用葉子包起來的食物叫阿粨、奇拿富，還是另一個名字？怎麼包才對？</li>
+        <li>尋根與收穫祭，有哪些話可以對同學說，哪些要留在家裡或祭場？</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 嘉蘭部落探索地圖　第一稿原型
+     * 技術約定：
+     * 1. 燈箱、提示、回饋、通關層的顯隱，一律設定 element.style.display，不用靠加 class 來顯示。
+     * 2. 進度寫入 localStorage，鍵名 jialan-map-progress-v1。
+     * 3. 音效用 Web Audio 即時合成，沒有外部音檔；失敗時靜音，不擋住作答。
+     */
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "jialan-map-progress-v1";
+      var SOUND_KEY = "jialan-map-sound-v1";
+
+      // ----- 任務資料：與 blueprint.md 對齊 -----
+      var MISSIONS = [
+        {
+          id: "m1",
+          num: "1",
+          title: "嘉蘭國小・霧中集合",
+          place: "嘉蘭國小操場",
+          subject: "社會",
+          story: "濃霧裡，霧霧找到正在集合的六年級：「我記得這裡是金峰鄉的中心，可是鄉裡到底有幾個村子？我一緊張，就把名字排亂了。」",
+          hint: "金峰鄉公所現在設在嘉蘭村。今天的金峰鄉管轄五個村。金崙、多良在歷史上曾與金峰鄉有過行政劃分，現在屬於太麻里鄉，不要和今天的五村混在一起。",
+          question: "根據金峰鄉公所公開資料，本鄉目前管轄哪五個村？",
+          options: [
+            { key: "A", text: "嘉蘭、金崙、多良、賓茂、歷坵", correct: false, miss: "金崙和多良現在屬於太麻里鄉，那是較早的行政範圍。" },
+            { key: "B", text: "嘉蘭、正興、新興、賓茂、歷坵", correct: true, miss: "" },
+            { key: "C", text: "嘉蘭、土坂、拉勞蘭、霧台、達魯瑪克", correct: false, miss: "這些是臺東或屏東其他地方的部落，不是金峰鄉的五個村。" },
+            { key: "D", text: "嘉蘭、知本、太麻里、金崙、香蘭", correct: false, miss: "後面幾個是鄰近鄉鎮的地名，不是金峰鄉的村。" }
+          ],
+          explain: "金峰鄉現轄五村：嘉蘭、正興、新興、賓茂、歷坵。嘉蘭是鄉治所在。村名的族語由來，公開文獻有「轎子」和「多霧、多大樹」兩種說法，這一題先不考，我們留著請教長輩。"
+        },
+        {
+          id: "m2",
+          num: "2",
+          title: "太麻里溪・聽水的聲音",
+          place: "太麻里溪北岸／堤防外緣",
+          subject: "自然・防災",
+          story: "霧霧蹲在堤防邊：「以前大雨過後，路和橋都變了。有人說今天是晴天，可以下去玩水。霧霧卻聽見上游的風聲。」",
+          hint: "嘉蘭在太麻里溪下游北岸。山區河流的水是從上游集過來的。八八風災提醒我們要與河相處，不要隨便走下溪床。野溪溫泉如果公告封閉，更不可以冒險進入。",
+          question: "為什麼「下游這邊是晴天」，仍可能突然漲水，不適合隨便走下溪床？",
+          options: [
+            { key: "A", text: "太麻里溪的水是從出海口倒流回嘉蘭", correct: false, miss: "溪水主要還是由山區往下游、往出海口流，不是平常從海上倒灌回來。" },
+            { key: "B", text: "上游山區若正在降雨，水流會在短時間內匯到下游", correct: true, miss: "" },
+            { key: "C", text: "溫泉會讓河水在幾分鐘內變多變熱", correct: false, miss: "溫泉會改變局部水溫，但不是溪水暴漲的主要原因。" },
+            { key: "D", text: "晴天的河水比較輕，所以漲得比較快", correct: false, miss: "晴不晴不會讓河水變輕。要擔心的是上游有沒有下雨。" }
+          ],
+          explain: "下游看得見藍天，不代表整條溪的上游都沒下雨。水色變濁、水聲變大，就要離開溪床。這題提醒的是安全，不是要我們重述風災的傷。"
+        },
+        {
+          id: "m3",
+          num: "3",
+          title: "小米田・一穗一穗數清楚",
+          place: "部落農田外側（不踩苗）",
+          subject: "數學",
+          story: "田邊的阿姨比了比一片田：「小米大約種了整片田的四分之三。小米這一塊是 18 公畝。整片田有多大？算完再走，別踩到苗。」",
+          hint: "18 公畝是「四分之三」的那一部分，也就是比較量，不是整片田。求基準量時，要用除法：18 ÷ 3/4。這是課堂例題，不是某一塊田的實測。",
+          question: "小米種植面積是整片田的 3/4，小米面積是 18 公畝。整片田是幾公畝？",
+          options: [
+            { key: "A", text: "13.5 公畝（18 × 3/4）", correct: false, miss: "這是又把 18 乘上 3/4。可是 18 已經是 3/4 了，再乘會越算越小。" },
+            { key: "B", text: "22 公畝", correct: false, miss: "這比較像把數字隨意加一加。我們需要的是 18 ÷ 3/4。" },
+            { key: "C", text: "24 公畝（18 ÷ 3/4）", correct: true, miss: "" },
+            { key: "D", text: "72 公畝（18 × 4）", correct: false, miss: "乘 4 以後，還要再除以 3。18 × 4/3 才是 24。" }
+          ],
+          explain: "18 ÷ 3/4 ＝ 18 × 4/3 ＝ 24。小米在許多排灣族、魯凱族家庭的歲時裡很重要；收穫祭多在七、八月，真正的名稱與日期要請教各家部落。"
+        },
+        {
+          id: "m4",
+          num: "4",
+          title: "月桃葉廚房・打開才算認識",
+          place: "社區廚房／食農空間",
+          subject: "自然・文化",
+          story: "霧霧掀起一層葉子，想把兩層葉子都丟掉：「我只想吃裡面的小米。可是有人說，有一片葉子要一起吃？」",
+          hint: "許多臺東的作法是：外層用月桃葉包起來，內層鋪假酸漿葉。假酸漿葉常常連著小米一起吃。阿粨（abai）多被介紹為魯凱語，奇拿富（cinavu）為排灣語；在臺東常常指同一類食物，別的地方也可能分得較細。",
+          question: "在許多臺東的阿粨或奇拿富作法裡，打開最外層之後，那層常常連著小米一起吃下去的葉子是什麼？",
+          options: [
+            { key: "A", text: "外層的月桃葉", correct: false, miss: "月桃葉多半是最外層的包裝，通常不會整片吃下去。" },
+            { key: "B", text: "內層的假酸漿葉", correct: true, miss: "" },
+            { key: "C", text: "洛神花的花瓣", correct: false, miss: "洛神是另一種作物，不是這道包葉食物的內層。" },
+            { key: "D", text: "香蕉皮", correct: false, miss: "這不是嘉蘭常見的包法。我們要認的是假酸漿葉。" }
+          ],
+          explain: "打開外層以後，不要急著把那片薄薄的假酸漿葉撕掉。至於在嘉蘭村裡這道食物叫什麼、家家怎麼包，要以長輩的說法為準。它和端午節的粽子不是同一件事。"
+        },
+        {
+          id: "m5",
+          num: "5",
+          title: "嘉蘭溫泉公園・熱度要算準",
+          place: "嘉蘭溫泉公園",
+          subject: "數學・自然",
+          story: "霧霧伸出腳又縮回來：「牌子上寫大約 43.7℃。我的體溫大概 37℃。這水比我熱多少？算一算再決定泡多久。」",
+          hint: "這是小數減法：把 37 看成 37.0，再和 43.7 對齊小數點。公開介紹中的泉溫約 43.7℃，實際水溫會有變化。金峰野溪溫泉若因修復或地質風險封閉，不要冒險進入。",
+          question: "43.7 比 37 多多少？",
+          options: [
+            { key: "A", text: "6.7", correct: true, miss: "" },
+            { key: "B", text: "16.7", correct: false, miss: "小數點對位時，37 要看成 37.0。43.7 − 37.0 不是 16.7。" },
+            { key: "C", text: "5.7", correct: false, miss: "退位時要小心：3 不夠減 7，向 4 借 1，答案是 6.7。" },
+            { key: "D", text: "43.7", correct: false, miss: "那是泉溫本身，題目問的是「比 37 多多少」。" }
+          ],
+          explain: "43.7 − 37.0 ＝ 6.7。溫泉是溶有礦物質的水溶液，不是髒水；但 43.7℃ 比體溫高出不少，泡腳要注意時間，不舒服就離開。"
+        },
+        {
+          id: "m6",
+          num: "6",
+          title: "洛神花田・萼片的秘密",
+          place: "洛神田邊的公共道路外側",
+          subject: "自然",
+          story: "霧霧摘了一句觀光詞：「鲜红的花可以做蜜餞！」田邊的聲音糾正牠：「你看清楚，我們煮的是哪一個部分？」",
+          hint: "花的構造包含花瓣、花萼、雄蕊、雌蕊。洛神花盛開以後，真正肥厚、常被拿來煮茶或做蜜餞的，是花萼。產季大約在 10 到 11 月，要先問過才可以碰。",
+          question: "做成洛神花茶或蜜餞時，主要使用的通常是花的哪一個部分？",
+          options: [
+            { key: "A", text: "薄薄的花瓣", correct: false, miss: "花瓣比較薄，不是主要拿來煮茶或做蜜餞的部位。" },
+            { key: "B", text: "肥厚的花萼", correct: true, miss: "" },
+            { key: "C", text: "根部", correct: false, miss: "根不是這道加工食品的主要材料。" },
+            { key: "D", text: "只有種子", correct: false, miss: "種子不是蜜餞或洛神花茶最常使用的部分。" }
+          ],
+          explain: "肥厚的花萼才是重點。這也提醒我們看植物時，要先把部位的名稱看清楚，再連到生活裡的食物。"
+        }
+      ];
+
+      var KNOWLEDGE = [
+        { title: "金峰鄉與嘉蘭村", body: "嘉蘭村在太麻里溪下游北岸，是金峰鄉的鄉治所在，也是鄉裡最大的村子。金峰鄉目前管轄嘉蘭、正興、新興、賓茂、歷坵五村。從太麻里市區轉進鄉道，會先經過正興，再來到嘉蘭。" },
+        { title: "兩則村名文獻，先並列", body: "國家文化記憶庫寫：嘉蘭原名卡阿路灣（Kaaluwan），可能來自 Kakaran，有「轎子」的意思。也有介紹寫，族人稱為 Bulibolisan（或寫成 Buliblosan），意思是多霧、多大樹的村落。兩種說法都出現在公開資料裡，正確的自稱與唸法，要請教耆老，我們不擅自合成一個故事。" },
+        { title: "排灣族與魯凱族一起生活", body: "嘉蘭是排灣族與魯凱族共居的地方，也有其他族群的鄰居。兩個族群的語言、制度和祭儀不一樣，不能混成同一套「原住民風」。頭目服、人頭紋、百步蛇圖紋等常常有權利或神聖的意思，遊戲裡不會拿來當裝飾。" },
+        { title: "太麻里溪與防災", body: "村子靠著一條個性很快的山溪。下游是晴天，上游仍可能在下雨，水位會在短時間內上漲。水色變濁、水聲變大，就該離開溪床。2009 年的八八風災曾嚴重改變河道、橋梁與部分家園；後來有堤防與還地於河的復建。我們記得這件事，是為了更小心，不是為了把傷拿來闖關。" },
+        { title: "小米、收穫與葉子裡的食物", body: "小米、紅藜、洛神和許多野菜，是這片土地上常見的作物。公開資料把排灣族收穫祭寫在七到八月，各部落日期不同。阿粨、奇拿富是用葉子把小米或其他澱粉和餡料包起來的食物，常見外層月桃葉、內層假酸漿葉；名稱在不同地方有不同分法，要以嘉蘭長輩為準。" },
+        { title: "溫泉公園、天空步道與走路的禮貌", body: "嘉蘭溫泉公園是公共泡腳與休憩的地方，公開介紹的泉溫約 43.7℃。金峰野溪溫泉在 2026 年 2 月的報導中仍因修復與地質風險封閉。天空步道屬於環村自行車道的一段，現況請先向鄉公所確認。走在部落裡：拍照先問過，不進私人院子和田地，預約過的體驗再進去。" }
+      ];
+
+      // ----- 狀態 -----
+      var completed = loadProgress();
+      var soundOn = loadSound();
+      var audioCtx = null;
+      var activeId = null;
+      var justFinished = false;
+
+      // ----- 讀寫進度 -----
+      function loadProgress() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          var arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr.filter(function (id) { return /^m[1-6]$/.test(id); }) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function saveProgress() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(completed));
+      }
+      function loadSound() {
+        try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; }
+      }
+      function saveSound() {
+        try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) {}
+      }
+      function isDone(id) { return completed.indexOf(id) !== -1; }
+
+      // ----- Web Audio：輕叩、正確、錯誤、通關 -----
+      function ensureAudio() {
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function tone(freq, start, dur, type, gainVal) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + start);
+        gain.gain.exponentialRampToValueAtTime(gainVal || 0.08, ctx.currentTime + start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + start);
+        osc.stop(ctx.currentTime + start + dur + 0.02);
+      }
+      function playSound(kind) {
+        if (!soundOn) return;
+        try {
+          if (!ensureAudio()) return;
+          if (kind === "click") {
+            tone(620, 0, 0.07, "triangle", 0.05);
+          } else if (kind === "ok") {
+            tone(523.25, 0, 0.12, "sine", 0.07);
+            tone(659.25, 0.09, 0.18, "sine", 0.07);
+          } else if (kind === "bad") {
+            tone(196, 0, 0.16, "sine", 0.06);
+          } else if (kind === "win") {
+            tone(392, 0, 0.16, "sine", 0.07);
+            tone(523.25, 0.14, 0.16, "sine", 0.07);
+            tone(659.25, 0.28, 0.2, "sine", 0.07);
+            tone(784, 0.44, 0.28, "sine", 0.06);
+          }
+        } catch (e) {
+          /* 無聲也可玩 */
+        }
+      }
+
+      // ----- 顯示／隱藏：規定用 style.display -----
+      function showFlex(el) {
+        el.style.display = "flex";
+        // 先顯示再淡入（class 只負責透明度，不負責顯隱）
+        requestAnimationFrame(function () { el.classList.add("is-visible"); });
+      }
+      function hideOverlay(el) {
+        el.classList.remove("is-visible");
+        el.style.display = "none";
+      }
+
+      function getMission(id) {
+        for (var i = 0; i < MISSIONS.length; i++) if (MISSIONS[i].id === id) return MISSIONS[i];
+        return null;
+      }
+
+      // ----- 畫面更新 -----
+      function renderProgress() {
+        var n = completed.length;
+        document.getElementById("progress-label").textContent = n + "／6";
+        var dots = document.getElementById("progress-dots");
+        dots.innerHTML = "";
+        for (var i = 0; i < 6; i++) {
+          var d = document.createElement("span");
+          d.className = "inline-block h-2.5 w-2.5 rounded-full " + (i < n ? "bg-river" : "bg-black/15");
+          dots.appendChild(d);
+        }
+        var mist = document.getElementById("map-mist");
+        if (mist) mist.setAttribute("opacity", String(Math.max(0.05, 0.40 - n * 0.06)));
+
+        MISSIONS.forEach(function (m) {
+          var pin = document.getElementById("pin-" + m.id);
+          if (!pin) return;
+          var disc = pin.querySelector(".pin-disc");
+          if (isDone(m.id)) {
+            disc.setAttribute("fill", "#c9972a");
+            disc.classList.remove("pin-pulse");
+          } else {
+            disc.setAttribute("fill", "#2a6a74");
+            disc.classList.add("pin-pulse");
+          }
+        });
+
+        var entry = document.getElementById("win-entry");
+        entry.style.display = n === 6 ? "block" : "none";
+      }
+
+      function renderCards() {
+        var grid = document.getElementById("mission-grid");
+        grid.innerHTML = "";
+        MISSIONS.forEach(function (m) {
+          var done = isDone(m.id);
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "rounded-2xl border border-black/5 bg-paper p-5 text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-lift";
+          btn.setAttribute("data-mission", m.id);
+          btn.innerHTML =
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="text-xs font-medium tracking-wider text-river">' + m.subject + "</span>" +
+              '<span class="text-xs">' + (done ? "已點亮" : "尚未完成") + "</span>" +
+            "</div>" +
+            '<h3 class="mt-2 font-serif text-xl font-bold text-river-deep">' + m.num + "　" + m.title + "</h3>" +
+            '<p class="mt-1 text-sm text-ink/60">' + m.place + "</p>" +
+            '<p class="mt-3 text-sm leading-7 text-ink/75">' + (done ? "印記已在地圖上。想再看一次解說，也可以再點進來。" : "點進來聽霧霧說一段故事，再解一題。") + "</p>";
+          btn.addEventListener("click", function () { openLightbox(m.id); });
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderAccordion() {
+        var box = document.getElementById("accordion");
+        box.innerHTML = "";
+        KNOWLEDGE.forEach(function (item, idx) {
+          var wrap = document.createElement("div");
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "flex w-full items-center justify-between px-4 py-4 text-left text-sm font-medium md:text-base";
+          btn.innerHTML = "<span>" + item.title + '</span><span data-arrow>＋</span>';
+          var panel = document.createElement("div");
+          panel.style.display = "none";
+          panel.className = "px-4 pb-4 text-sm leading-7 text-ink/75";
+          panel.textContent = item.body;
+          btn.addEventListener("click", function () {
+            var open = panel.style.display === "block";
+            // 手風琴：關閉其他面板時同樣只用 display
+            Array.prototype.forEach.call(box.querySelectorAll("[data-panel]"), function (p) {
+              p.style.display = "none";
+            });
+            Array.prototype.forEach.call(box.querySelectorAll("[data-arrow]"), function (a) {
+              a.textContent = "＋";
+            });
+            if (!open) {
+              panel.style.display = "block";
+              btn.querySelector("[data-arrow]").textContent = "－";
+              playSound("click");
+            }
+          });
+          panel.setAttribute("data-panel", String(idx));
+          wrap.appendChild(btn);
+          wrap.appendChild(panel);
+          box.appendChild(wrap);
+        });
+      }
+
+      function openLightbox(id) {
+        var m = getMission(id);
+        if (!m) return;
+        activeId = id;
+        playSound("click");
+        document.getElementById("lb-kicker").textContent = "任務 " + m.num + "　" + m.subject + "　·　" + m.place;
+        document.getElementById("lb-title").textContent = m.title;
+        document.getElementById("lb-story").textContent = m.story;
+        document.getElementById("lb-hint").textContent = m.hint;
+        document.getElementById("lb-hint").style.display = "none";
+        document.getElementById("hint-arrow").textContent = "＋";
+        document.getElementById("lb-question").textContent = m.question;
+        var feedback = document.getElementById("lb-feedback");
+        feedback.style.display = "none";
+        feedback.textContent = "";
+
+        var box = document.getElementById("lb-options");
+        box.innerHTML = "";
+        m.options.forEach(function (opt) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "rounded-xl border border-black/10 bg-white px-4 py-3 text-left text-sm leading-6 hover:border-river hover:bg-fog";
+          b.textContent = opt.key + ". " + opt.text;
+          b.setAttribute("data-key", opt.key);
+          if (isDone(m.id)) {
+            // 已完成：仍可回看，正確項以邊框標出，不再重判
+            if (opt.correct) b.className += " border-millet bg-millet/10";
+          }
+          b.addEventListener("click", function () { answer(m, opt, b); });
+          box.appendChild(b);
+        });
+
+        if (isDone(m.id)) {
+          feedback.style.display = "block";
+          feedback.className = "mt-4 rounded-xl bg-millet/15 px-4 py-3 text-sm leading-7 text-ink";
+          feedback.textContent = "這枚印記已經點亮。 " + m.explain;
+        }
+
+        showFlex(document.getElementById("lightbox"));
+        document.getElementById("btn-close-lb").focus();
+      }
+
+      function closeLightbox() {
+        hideOverlay(document.getElementById("lightbox"));
+        activeId = null;
+        if (justFinished && completed.length === 6) {
+          justFinished = false;
+          openWin();
+        }
+      }
+
+      function answer(m, opt, btn) {
+        var feedback = document.getElementById("lb-feedback");
+        if (isDone(m.id) && !opt.correct) {
+          feedback.style.display = "block";
+          feedback.className = "mt-4 rounded-xl bg-fog px-4 py-3 text-sm leading-7";
+          feedback.textContent = "這題你已經完成了。正確的是上面標了米色邊框的那一項。";
+          return;
+        }
+        if (isDone(m.id) && opt.correct) {
+          feedback.style.display = "block";
+          feedback.className = "mt-4 rounded-xl bg-millet/15 px-4 py-3 text-sm leading-7";
+          feedback.textContent = m.explain;
+          return;
+        }
+        if (opt.correct) {
+          playSound("ok");
+          completed.push(m.id);
+          saveProgress();
+          renderProgress();
+          renderCards();
+          feedback.style.display = "block";
+          feedback.className = "mt-4 rounded-xl bg-millet/15 px-4 py-3 text-sm leading-7 text-ink";
+          feedback.textContent = "印記點亮了。 " + m.explain;
+          btn.className = "rounded-xl border border-millet bg-millet/10 px-4 py-3 text-left text-sm leading-6";
+          if (completed.length === 6) {
+            justFinished = true;
+            playSound("win");
+          }
+        } else {
+          playSound("bad");
+          feedback.style.display = "block";
+          feedback.className = "mt-4 rounded-xl bg-roselle/10 px-4 py-3 text-sm leading-7";
+          feedback.textContent = "再看一次。 " + opt.miss;
+        }
+      }
+
+      function openWin() {
+        playSound("click");
+        showFlex(document.getElementById("win-layer"));
+        document.getElementById("btn-close-win").focus();
+      }
+      function closeWin() {
+        hideOverlay(document.getElementById("win-layer"));
+      }
+
+      // ----- 事件 -----
+      document.getElementById("btn-sound").addEventListener("click", function () {
+        soundOn = !soundOn;
+        saveSound();
+        this.textContent = soundOn ? "音效開" : "音效關";
+        this.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        if (soundOn) playSound("click");
+      });
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        if (!confirm("要清除這臺裝置上的探索進度，從頭再走一次嗎？")) return;
+        completed = [];
+        justFinished = false;
+        saveProgress();
+        renderProgress();
+        renderCards();
+        closeLightbox();
+        closeWin();
+        playSound("click");
+      });
+      document.getElementById("btn-close-lb").addEventListener("click", closeLightbox);
+      document.getElementById("lightbox").addEventListener("click", function (e) {
+        if (e.target === this) closeLightbox();
+      });
+      document.getElementById("btn-hint").addEventListener("click", function () {
+        var hint = document.getElementById("lb-hint");
+        var open = hint.style.display === "block";
+        hint.style.display = open ? "none" : "block";
+        document.getElementById("hint-arrow").textContent = open ? "＋" : "－";
+      });
+      document.getElementById("btn-open-win").addEventListener("click", openWin);
+      document.getElementById("btn-close-win").addEventListener("click", closeWin);
+      document.getElementById("win-layer").addEventListener("click", function (e) {
+        if (e.target === this) closeWin();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          if (document.getElementById("win-layer").style.display === "flex") closeWin();
+          else if (document.getElementById("lightbox").style.display === "flex") closeLightbox();
+        }
+      });
+
+      // 地圖熱區：點擊與鍵盤 Enter／空白鍵
+      MISSIONS.forEach(function (m) {
+        var pin = document.getElementById("pin-" + m.id);
+        if (!pin) return;
+        pin.addEventListener("click", function () { openLightbox(m.id); });
+        pin.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openLightbox(m.id);
+          }
+        });
+      });
+
+      // 初始
+      document.getElementById("btn-sound").textContent = soundOn ? "音效開" : "音效關";
+      document.getElementById("btn-sound").setAttribute("aria-pressed", soundOn ? "true" : "false");
+      renderAccordion();
+      renderCards();
+      renderProgress();
+    })();
+  </script>
+</body>
+</html>
